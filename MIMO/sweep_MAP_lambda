@@ -1,0 +1,60 @@
+mdl = 'drug_MIMO';  tStep = 40;  tEnd = 120;
+load_system(mdl);  set_param(mdl, 'StopTime', num2str(tEnd), 'ReturnWorkspaceOutputs', 'on');
+Kc2 = 0.697/(2*12);  Ki2 = 1/0.697;  Ki1 = 1/2.12;
+lams  = [4 5 6 7 8 9 10 12 14 16];            % MAP-loop lambda values to try (min)
+osMax = 20;                                   % design limit on MAP overshoot (%)  <- your choice
+n = numel(lams);
+osM = zeros(1,n); osC = zeros(1,n); iaeM = zeros(1,n); tsM = zeros(1,n); tsC = zeros(1,n); devC = zeros(1,n); devM = zeros(1,n);
+
+for k = 1:n
+    Kc1 = 2.12/(lams(k)*3);
+    % --- MAP setpoint step (-10 mmHg), CO setpoint held
+    dMAP = -10;  dCO = 0;  out = sim(mdl);
+    [t, yM] = getsig(out, 'MAP');  [~, yC] = getsig(out, 'CO');
+    [osM(k), iaeM(k), tsM(k), devC(k)] = stepmetrics(t, yM, yC, tStep, dMAP);
+    % --- CO setpoint step (+15 ml/min/kg), MAP setpoint held
+    dMAP = 0;  dCO = 15;  out = sim(mdl);
+    [t, yM] = getsig(out, 'MAP');  [~, yC] = getsig(out, 'CO');
+    [osC(k), ~, tsC(k), devM(k)] = stepmetrics(t, yC, yM, tStep, dCO);
+end
+
+ok = osM <= osMax;                            % lambdas that meet the MAP overshoot limit
+cand = find(ok);
+[~, ib] = min(iaeM(cand));  best = cand(ib);  % lowest MAP error among those
+T = table(lams', osM', osC', iaeM', tsM', tsC', devC', devM', ...
+    'VariableNames', {'lambda_MAP','OS_MAP_pct','OS_CO_pct','IAE_MAP','ts_MAP_min','ts_CO_min','peakCOdev','peakMAPdev'});
+disp(T);  fprintf('Best lambda_MAP under the %d%% MAP-overshoot limit: %g min\n', osMax, lams(best));
+
+fig = figure('Units','inches','Position',[1 1 7.2 2.7]);
+tl = tiledlayout(fig, 1, 2, 'Padding', 'compact', 'TileSpacing', 'compact');
+ax = nexttile(tl); hold(ax,'on'); grid(ax,'on');
+p1 = plot(ax, lams, osM, 'o-',  'Color', [0.12 0.18 0.84]);
+p2 = plot(ax, lams, osC, 's--', 'Color', [0.84 0.15 0.16]);
+yline(ax, osMax, 'k:'); xline(ax, lams(best), '-.', 'Color', [0.5 0.5 0.5]);
+xlabel(ax, '\lambda_{MAP} (min)'); ylabel(ax, 'overshoot (%)');
+legend(ax, [p1 p2], {'MAP overshoot (MAP step)', 'CO overshoot (CO step)'}, 'Location', 'northeast', 'Box', 'off');
+ax = nexttile(tl); hold(ax,'on'); grid(ax,'on');
+plot(ax, lams, iaeM, 'o-', 'Color', [0.12 0.18 0.84]); xline(ax, lams(best), '-.', 'Color', [0.5 0.5 0.5]);
+xlabel(ax, '\lambda_{MAP} (min)'); ylabel(ax, 'MAP IAE for the MAP step (mmHg\cdotmin)');
+exportgraphics(fig, 'fig_lambda_sweep.pdf', 'ContentType', 'vector');
+writetable(T, 'lambda_sweep_results.csv');
+
+function [os, iae, ts, devOther] = stepmetrics(t, y, yo, tStep, dy)
+    [t, iu] = unique(t);  y = y(iu);  yo = yo(iu);   % interp1 needs unique sample times
+    tu = (tStep-5):0.05:max(t);                     % uniform time grid
+    w  = round(1/0.05);                             % 1-min moving average
+    pre = @(s) mean(interp1(t, s, tStep-3:0.05:tStep, 'linear'));
+    ys = movmean(interp1(t, y,  tu, 'linear') - pre(y),  w);
+    yos = movmean(interp1(t, yo, tu, 'linear') - pre(yo), w);
+    m  = tu >= tStep;   tt = tu(m);  yy = ys(m);
+    os  = max(0, (max(sign(dy)*yy) - abs(dy))/abs(dy)*100);
+    iae = trapz(tt, abs(yy - dy));
+    out = find(abs(yy - dy) > 0.05*abs(dy), 1, 'last');
+    if isempty(out), ts = 0; else, ts = tt(out) - tStep; end
+    devOther = max(abs(yos(m)));
+end
+function [t, y] = getsig(out, name)
+    v = out.get(name);
+    if isa(v, 'timeseries'), t = v.Time; y = squeeze(v.Data);
+    else, t = out.get('t'); if isa(t, 'timeseries'), t = t.Time; end, y = squeeze(v); end
+end
