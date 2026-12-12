@@ -48,12 +48,23 @@ To run the setpoint cases, open MATLAB in the `MIMO/` folder with Simulink avail
 
 `rga_analysis.ipynb` computes the RGA for the steady-state gain matrix $K = \begin{bmatrix} 3 & -6 \\ 5 & 12 \end{bmatrix}$ and its determinant.
 
+## Report (`report/`)
+
+`main.tex` is the final report. It loads `preamble.tex` (packages and cross-reference setup), prints the title from `title.tex`, and includes `appendices.tex`. Citations are in `references.bib` (biblatex, chem-acs style).
+
+To build the PDF, run this from `report/`:
+
+```bash
+latexmk -pdf main.tex
+```
+
+
 ## Requirements
 
 - **MATLAB with Simulink** for `MIMO/` and `linearity/`, and to open `RESOURCES/` and the `.slx` files.
 - **Python 3** with `numpy`, `pandas`, `matplotlib`, `scipy`, `lmfit`, `openpyxl`, and `jinja2` (needed for `DataFrame.to_latex`).
 - **Python packages** `control`, `casadi`, `do-mpc` for `model predictive control/`, and `pathsim` for `pathsim-fopdt/`.
-- **LaTeX** (with biblatex and chemfig) for `report/`.
+- **LaTeX** with `latexmk`, biblatex, and chemfig for `report/`.
 
 ## Getting started
 
