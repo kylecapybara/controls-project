@@ -1,0 +1,149 @@
+\pagebreak
+\appendix
+\crefalias{section}{appendix}
+\crefalias{subsection}{appendix}
+\crefalias{subsubsection}{appendix}
+\counterwithin{equation}{section}  
+\setcounter{secnumdepth}{1} 
+
+\section*{Appendices}
+
+\section{Linearity tests}
+\label{app:linearity}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{figures/doublefigure.pdf}
+    \caption{(a) Steady-state change in MAP and CO against step size for single-input steps from the 5/5 $\mu$g/kg/min operating point. Dashed lines show the gains in \cref{tab:transfer_fxn_params_ci}. (b) Staircase test of superposition: Simulink MAP and CO (grey) under simultaneous changes in dopamine and nitroprusside, with the superposition prediction (black).}
+    \label{fig:linearity2}
+\end{figure}
+
+% \section{System response to various inputs}
+% \label{app:various_inputs}
+
+
+% Two coordinated step tests were run at $t = 40$~min from steady state
+% (both infusion rates at 5~\textmu g/kg/min; MAP $\approx$ 105~mmHg, CO $\approx$ 215~ml/min/kg).
+% Step sizes were chosen from the gain ratios (\cref{tab:transfer_fxn_params_ci}; derivation in \cref{app:ratios}) so one output changes while the other
+% returns to its initial value (\cref{fig:testab}).
+
+% \begin{figure}[H]
+% \centering
+% \includegraphics[width=0.85\linewidth]{testAB.pdf}
+% \caption{Simulink response and model prediction (\cref{eq:processModel}) for coordinated steps at $t = 40$~min. Test A: dopamine $5 \rightarrow 2.6$, SNP $5 \rightarrow 6$. Test B: dopamine $5 \rightarrow 8$, SNP $5 \rightarrow 6.5$~\textmu g/kg/min.}
+% \label{fig:testab}
+% \end{figure}
+
+% Test A (dopamine $-2.4$, SNP $+1$, the ratio of their CO gains, $12/5 = 2.4$) lowered MAP by 13~mmHg, matching the predicted 13.2~mmHg, and settled within 10~min. CO briefly peaked at 9.5~ml/min/kg before returning to baseline by 22~min: SNP acts first ($\alpha = 1.07$ vs.\ 2.18~min), and the slower dopamine response ($\tau = 5.08$~min) then cancels it. In Test B (dopamine $+3$, SNP $+1.5$, the ratio of their MAP gains, $6/3 = 2$) raised CO by 33~ml/min/kg as predicted, settling within 20~min. MAP briefly dipped 7~mmHg before returning to baseline by 8~min, again because SNP's shorter delay ($\alpha = 1.08$ vs.\ 2.16~min) acts before dopamine. In both tests the model accurately predicted the steady-state and transient responses.
+
+% \section{Step size selection for coordinated tests}
+% \label{app:ratios}
+
+% At steady state, each FOPDT transfer function in Eq.~\ref{eq:processModel} reduces to its gain $K$. The steady-state change in each output is therefore
+% \begin{equation}
+% \begin{bmatrix} \Delta y_{\text{MAP}} \\ \Delta y_{\text{CO}} \end{bmatrix}
+% =
+% \begin{bmatrix} 3 & -6 \\ 5 & 12 \end{bmatrix}
+% \begin{bmatrix} \Delta u_{\text{DA}} \\ \Delta u_{\text{SNP}} \end{bmatrix}
+% \label{eq:ssgain}
+% \end{equation}
+% with $\Delta y_{\text{MAP}}$ in mmHg, $\Delta y_{\text{CO}}$ in ml/min/kg, and $\Delta u$ in $\mu$g/kg/min.
+
+% \subsection*{Test A: lower MAP, hold CO}
+% To hold CO constant at steady state, set $\Delta y_{\text{CO}} = 0$:
+% \begin{equation}
+% 5\,\Delta u_{\text{DA}} + 12\,\Delta u_{\text{SNP}} = 0
+% \quad\Rightarrow\quad
+% \Delta u_{\text{DA}} = -\frac{12}{5}\,\Delta u_{\text{SNP}} = -2.4\,\Delta u_{\text{SNP}}
+% \end{equation}
+% Choosing $\Delta u_{\text{SNP}} = +1$ gives $\Delta u_{\text{DA}} = -2.4$ (dopamine $5 \to 2.6$, SNP $5 \to 6$). The predicted steady-state changes are
+% \begin{align}
+% \Delta y_{\text{MAP}} &= 3(-2.4) + (-6)(1) = -13.2~\text{mmHg} \\
+% \Delta y_{\text{CO}}  &= 5(-2.4) + 12(1) = 0
+% \end{align}
+
+% \subsection*{Test B: raise CO, hold MAP}
+% To hold MAP constant at steady state, set $\Delta y_{\text{MAP}} = 0$:
+% \begin{equation}
+% 3\,\Delta u_{\text{DA}} - 6\,\Delta u_{\text{SNP}} = 0
+% \quad\Rightarrow\quad
+% \Delta u_{\text{DA}} = \frac{6}{3}\,\Delta u_{\text{SNP}} = 2\,\Delta u_{\text{SNP}}
+% \end{equation}
+% Choosing $\Delta u_{\text{SNP}} = +1.5$ gives $\Delta u_{\text{DA}} = +3$ (dopamine $5 \to 8$, SNP $5 \to 6.5$). The predicted steady-state changes are
+% \begin{align}
+% \Delta y_{\text{MAP}} &= 3(3) + (-6)(1.5) = 0 \\
+% \Delta y_{\text{CO}}  &= 5(3) + 12(1.5) = 33~\text{ml/min/kg}
+% \end{align}
+
+% Step sizes were kept small enough that dopamine remained positive (infusion rates cannot be negative).
+
+\section{SISO Simulink models}
+\label{app:siso_simulink}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.75\textwidth]{siso_simulink_MAP.png}\\[0.3em]
+  (a) SNP $\rightarrow$ MAP loop\\[1em]
+  \includegraphics[width=0.75\textwidth]{siso_simulink_CO.png}\\[0.3em]
+  (b) DPM $\rightarrow$ CO loop
+  \caption{Simulink flow sheets used for the SISO closed-loop tests in \cref{fig:siso_map,fig:siso_co}. Each PI block (ideal form, $P = K_c$, $I = 1/\tau_I$) drives one drug, with its output added to a 5 $\mu$g/kg/min bias, while the other drug is held at 5 $\mu$g/kg/min. In (b), the setpoint error is multiplied by a step so the controller switches on at $t = 30$ min. The disturbance input is held at zero.}
+\end{figure}
+
+\section{Details of RGA calculation}
+\label{app:RGA}
+
+Again, following Eq.~21.26 in Ogunnaike and Ray,
+
+\[
+\mathbf{K} = 
+\begin{bmatrix}
+3 & -6 \\
+5 & 12
+\end{bmatrix}, 
+\quad 
+\det(\mathbf{K}) = 66, \quad
+\mathbf{R} = \frac{1}{66}
+\begin{bmatrix} 12 & -5 \\[4pt] 6 & 3 \end{bmatrix}, 
+\quad 
+\mathbf{\Lambda} = \begin{bmatrix} 0.545 & 0.455 \\[4pt] 0.455 & 0.545 \end{bmatrix}
+\]
+
+\section{Simulink flowsheet figure}
+\label{app:floswheet}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_simulink_MIMOflowsheet.pdf}
+\caption{Simulink flow sheet of the multiloop controller. The MAP error drives the PI block that sets the DPM infusion (Patient input in\_2) and the CO error drives the PI block that sets the SNP infusion (in\_1); each controller output is added to a 5~$\mu$g/kg/min bias. The ``Enable loops'' step switches both controllers on at $t=30$ min, and the MAP and CO setpoint steps occur at $t=40$ min. The disturbance input is held at zero.}
+\label{fig:flowsheet}
+\end{figure}
+
+\section{Model predictive control}
+\label{app:mpc}
+
+We built the MPC with the do-mpc package on the linear model of \cref{eq:processModel}, with each delay replaced by a second-order Pad\'e approximation and the result discretized at 0.1~min. The same model was the plant, so there is no model error or measurement noise, and the controller uses the full state. It has a 6~min prediction horizon, equal weights on the MAP and CO errors, a penalty on changes in the infusion rates, and the infusion bounds of 0--7 and 0--10~$\mu$g/kg/min. It sees only the current setpoint, with no preview of the step. We ran it against the recommended PI settings ($\lambda_{\text{MAP}}=8$~min, $\lambda_{\text{CO}}=2$~min) on the same plant (\cref{fig:mpc} and \cref{tab:mpc}).
+
+The output being moved settles in about 4~min with almost no overshoot, against 14 to 21~min for PI. The output that is held fares differently in the two steps. In the MAP step CO moves farther under MPC than under PI (peak $+4.3$ against $-2.75$~ml/min/kg), and in the CO step MAP moves less (peak $-5.9$ against $-7.8$~mmHg). In both steps MPC drives the infusions to their bounds within about a minute, so a real implementation would need a limit on how fast they can change. Testing with noise, model error, and disturbances is future work.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{figures/mpc.pdf}
+    \caption{Recommended PI controllers and MPC on the same linear model. Setpoint steps at $t=40$~min: (A) MAP $105\to95$ mmHg and (B) CO $215\to230$ ml/min/kg. Left, MAP; middle, CO; right, DPM and SNP infusion rates.}
+    \label{fig:mpc}
+\end{figure}
+
+\begin{table}[ht]
+\centering
+\caption{PI (recommended settings) and MPC on the same linear model, setpoint steps at $t=40$~min. Settling time is to within 5\% of the step. IAE is the integrated absolute error of the controlled output. Peak is the largest deviation of the output that is held at its setpoint.}
+\label{tab:mpc}
+\begin{tabular}{llcccc}
+\toprule
+Step & Controller & Overshoot (\%) & Settling (min) & IAE & Peak of held output \\
+\midrule
+MAP $105\to95$ mmHg & PI & 18.5 & 20.8 & 74.7 & $-2.75$ ml/min/kg \\
+ & MPC & 0.4 & 3.9 & 25.2 & $+4.30$ ml/min/kg \\
+\midrule
+CO $215\to230$ ml/min/kg & PI & 13.5 & 14.2 & 52.3 & $-7.82$ mmHg \\
+ & MPC & 0.0 & 4.4 & 25.3 & $-5.92$ mmHg \\
+\bottomrule
+\end{tabular}
+\end{table}

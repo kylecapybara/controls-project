@@ -1,0 +1,243 @@
+\documentclass[11pt]{article}
+\input{preamble.tex}
+
+\title{Control of drug infusion in critical care patients}
+\author{Maddie Baker, Jackson Rau, Britney Sedano, Kyle Wodehouse}
+\date{}
+
+
+\begin{document}
+% \maketitle
+
+\input{title}
+
+
+% \tableofcontents
+% \pagebreak
+
+\pagebreak
+
+% \maketitle
+
+\begin{abstract}
+    Anesthesiologists must hold a surgical patient's mean arterial pressure (MAP) and cardiac output (CO) at their setpoints by adjusting infusions of sodium nitroprusside (SNP) and dopamine (DPM). This work designs multivariable feedback control for that task using a Simulink patient model. Step responses to each drug infusion rate were fit to first-order-plus-time-delay models ($R^2 \geq 0.99$) and assembled into a $2\times2$ transfer function matrix. Constant steady-state gains and superposition over the infusion range support the linear model, and coordinated step tests matched its predictions. PI controllers were tuned with IMC rules. As independent SISO loops (SNP$\to$MAP, DPM$\to$CO), they tracked setpoint changes without offset in roughly 8 and 16~min. The relative gain array reversed this pairing to DPM$\to$MAP and SNP$\to$CO and showed strong interaction: with both loops closed at the isolated-loop settings, MAP overshot by 51\%. Detuning the slower MAP loop ($\lambda = 8$~min) raised the gain margin from 1.71 to 2.87 and cut overshoot to 18\% (MAP) and 13\% (CO), with settling times near 21 and 14~min. In simulation on the ideal model, model predictive control settled both outputs in about 4~min with almost no overshoot. We recommend the detuned PI loops for multiloop operation and MPC for further study.
+\end{abstract}
+
+
+\subsection{Drug Delivery in Healthcare}
+
+
+The assigned case study investigates the application of multivariable process control to drug infusion in critical care patients. During surgical proceedings, the anesthesiologist must keep the patient’s mean arterial pressure (MAP) and cardiac output (CO) at their desired setpoints to maintain stable cardiovascular functioning. These control variables are maintained by the infusion rates of two drugs, sodium nitroprusside (SNP) and dopamine (DPM), which are the manipulated variables of the system.
+
+Closed-loop drug infusion control has a multitude of important applications in healthcare. Infusion control would reduce the need for continual manual adjustments to medication delivery rates and regulate cardiovascular stability in patient physiological responses. Disturbances to a patient’s cardiovascular system can impede the delivery of oxygen and nutrients to vital organs due to inadequate blood flow caused by poor driving force, as captured by a low MAP, or insufficient volume pumped by the heart, indicated by a low CO. Tissue injury and organ dysfunction can result if inadequate perfusion is prolonged. With manual control, an anesthesiologist would be responsible for first observing a change in MAP or CO, then interpreting what could have caused the change, determine which drug infusion rate to adjust and do so, and finally monitor the patient’s response. However, during surgery, a patient’s cardiovascular condition can rapidly change, and the delay between a response and an adjustment could be fatal. Automated feedback control reduces this delay and incorporates the multivariable relationships into the control strategy, with the ability to systematically calculate coordinated adjustments using a mathematical model.
+
+
+\subsection{Literature Review}
+
+Initial automated arterial blood pressure regulation efforts primarily utilized proportional-integral (PI) and proportional-integral-derivative (PID) controllers to regulate MAP through SNP infusion. More advanced strategies, including optimal, adaptive, and rule-based control, were subsequently investigated to improve regulation under changing patient conditions. \citeauthor{isaka_control_1993}\cite{isaka_control_1993} reviewed these approaches and discussed their advantages and limitations, especially as compared to manual regulation by experienced human operators. Automated control showed higher precision and accuracy in maintaining levels at desired setpoints across patient studies.
+
+The development of multivariable control introduced the ability to simultaneously regulate multiple cardiovascular outputs through coordinated drug infusion (input) adjustments. \citeauthor{voss_adaptive_1987}\cite{voss_adaptive_1987} evaluated an adaptive multivariable controller, known as the Control Advance Moving Average Controller (CAMAC), to regulate MAP and CO through drug infusion. The controller continuously estimated patient responses to drug administration and adjusted infusion rates as system dynamics changed. Experiments in anesthetized dogs demonstrated successful regulation of both outputs, including tests involving changes in anesthetic depth. However, the researchers identified challenges associated with accurately estimating patient responses under rapidly changing physiological conditions.
+
+Building on this research, \citeauthor{yu_multiple-model_1992}\cite{yu_multiple-model_1992} developed a multiple-model adaptive predictive controller (MMAPC) to regulate MAP and CO through SNP and dopamine infusion. Their approach combined model predictive control (MPC) with multiple-model adaptive control (MMAC), using 36 mathematical models to represent variations in patient responses. The controller weighted the six most relevant models when calculating drug infusion adjustments. Experimental testing in six anesthetized dogs, similar to prior studies, demonstrated successful regulation of both outputs. Controller disturbance rejection was also analyzed by introducing changes in phenylephrine infusion. Although the controller demonstrated adaptability to changing cardiovascular conditions, measurement noise presented challenges to regulation.
+
+\section{Process characterization and transfer function matrix}
+
+Transfer functions inside the matrix were approximated as first order with time delay. Starting from the 5/5~$\mu$g/kg/min operating point, the Simulink patient model was subjected to individual unit step inputs, one drug at a time with the other held at 5~$\mu$g/kg/min. Each step waited until the patient equilibrated at the operating point, and then increased that infusion rate by 1~$\mu$g/kg/min. These time domain responses were exported from Simulink and fit to Eq. 13.4 in \citeauthor{ogunnaike_process_1994}\autocite{ogunnaike_process_1994} using the Levenberg-Marquardt algorithm\autocite{levenberg_method_1944} implemented in \texttt{lmfit}\autocite{newville_lmfit_2016}. \cref{fig:responsefits} shows the four responses, with time measured from the step, and the fit parameters are summarized in \cref{tab:transfer_fxn_params_ci}. The fitted steady state gains are nearly identical to Table 1 ``Small Signal Model Parameter Values" in \citeauthor{yu_multiple-model_1992}\cite{yu_multiple-model_1992}.
+
+\begin{equation}
+y(t)=\left\{\begin{array}{ll}0;&t<\alpha\\ A K(1-e^{-(t-\alpha)/\tau});&t\geq\alpha\end{array}\right. \tag{13.4}
+    \label{eq:time-domain-response}
+\end{equation}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.8\linewidth]{figures/fits.pdf}
+    \caption{Unit step responses fit to a first order with time delay response (\cref{eq:time-domain-response}). Blue responses are MAP while red responses are CO. Black scattered points are outputs from the patient model in Simulink.}
+    \label{fig:responsefits}
+\end{figure}
+
+
+\begin{table}[H]
+\centering
+\caption{First order with time delay fit results, $\pm$ 95\% confidence intervals.}
+\label{tab:transfer_fxn_params_ci}
+\begin{tabular}{cccccc}
+\toprule
+input & variable & $\alpha$ & $K$ & $\tau$ & R$^2$ \\
+\midrule
+\multirow[t]{2}{*}{Dopamine} & MAP & 2.16 $\pm$ 0.03 & 3.005 $\pm$ 0.006 & 2.12 $\pm$ 0.05 & 0.992 \\
+ & CO & 2.18 $\pm$ 0.03 & 5.004 $\pm$ 0.007 & 5.08 $\pm$ 0.05 & 0.998 \\
+\multirow[t]{2}{*}{SNP} & MAP & 1.076 $\pm$ 0.008 & -5.998 $\pm$ 0.005 & 0.69 $\pm$ 0.01 & 0.996 \\
+ & CO & 1.075 $\pm$ 0.004 & 12.004 $\pm$ 0.005 & 0.697 $\pm$ 0.006 & 0.999 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The transfer function matrix was assembled from the first order plus time delay approximations (\cref{tab:transfer_fxn_params_ci}), yielding \cref{eq:processModel}.
+
+
+\begin{equation}
+\renewcommand{\arraystretch}{2.0}
+\begin{bmatrix} y_{\text{MAP}}(s) \\ y_{\text{CO}}(s) \end{bmatrix}
+=
+\begin{bmatrix}
+\dfrac{3\,e^{-2.16\,s}}{2.12\,s+1} & \dfrac{-6\,e^{-1.08\,s}}{0.693\,s+1} \\[1.5em]
+\dfrac{5\,e^{-2.18\,s}}{5.08\,s+1} & \dfrac{12\,e^{-1.07\,s}}{0.697\,s+1}
+\end{bmatrix}
+\begin{bmatrix} u_{\text{DPM}}(s) \\ u_{\text{SNP}}(s) \end{bmatrix}
+\label{eq:processModel}
+\end{equation}
+
+
+
+\subsection{Verifying system linearity over operating range}
+
+We subjected the system to step inputs of varying magnitudes for both of the manipulated variables to verify a constant steady state gain. For this test, the system was initialized to have both infusion rates at their 5 $\mu$g/kg/min operating point. Then step inputs of varying magnitudes from the operating point, within the feasible bounds for each infusion rate (0--7 $\mu$g/kg/min for dopamine and 0--10 $\mu$g/kg/min for nitroprusside), were tested, and the new steady state was averaged over 100 time units in Simulink. The resulting steady-state changes are plotted against step size in \cref{fig:linearity2} (a) of \cref{app:linearity}, and every point lies on a straight line through the origin. The steady-state gain is therefore constant over the operating range, and this part of linearity holds.
+
+We then tested whether the response to two inputs equals the sum of the responses to each input alone (i.e. if this system obeys the superposition principle). The system was driven through a staircase in which dopamine and nitroprusside were changed together. The superposition prediction is the sum of the two single-drug responses, each taken from its first-order-plus-time-delay model with no refitting. \cref{fig:linearity2} (b) compares this prediction with the Simulink output. The residuals (Simulink minus prediction) have RMS values of 0.36 mmHg for MAP and 0.32 mL/min/kg for CO, close to the measurement noise. The coordinated step tests in \cref{app:various_inputs} (step sizes derived in \cref{app:ratios}) agree with the matrix as well, for example MAP falls by 13~mmHg against 13.2~mmHg predicted, and the linearized model reproduces the patient model under feedback (\cref{fig:siso_map,fig:siso_co}). We therefore use \cref{eq:processModel} as the design model.
+
+\section{SISO controller design}
+
+\subsection{Pairing and controller selection}
+
+For the initial SISO design, each drug must be assigned to control one output. SNP was paired with MAP and dopamine with CO, as this pairing was used in \citeauthor{serna_adaptive_1983}\cite{serna_adaptive_1983} (\citeyear{serna_adaptive_1983}), as mentioned in the introduction of \citeauthor{yu_multiple-model_1992}\cite{yu_multiple-model_1992} (\citeyear{yu_multiple-model_1992}). This pairing will be re-evaluated using the relative gain array in the multiloop analysis. Following Section 15.2.2 of \citeauthor{ogunnaike_process_1994},\autocite{ogunnaike_process_1994} PI controllers were selected because steady-state offset cannot be tolerated in MAP or CO regulation, while derivative action was excluded because of the measurement noise present in both signals.
+
+\subsection{Tuning procedure}
+
+PI controller parameters were determined using the Internal Model Control (IMC) tuning rules for first-order-plus-time-delay models\footnote{Table 15.6 in \citeauthor{ogunnaike_process_1994}\autocite{ogunnaike_process_1994}}:
+\begin{equation}
+    K_c = \frac{\tau}{\lambda K}, \qquad \tau_I = \tau, \qquad \lambda > 1.7\,\alpha
+    \label{eq:imc}
+\end{equation}
+where $K$, $\tau$, and $\alpha$ are the fitted first-order-plus-time-delay parameters of each loop and $\lambda$ is the desired closed-loop time constant. IMC was selected because Example 15.6 in Section 15.4.2 shows Ziegler--Nichols and Cohen--Coon settings to be overly aggressive, while ITAE was unsuitable for the MAP loop because $\alpha/\tau \approx 1.6$ exceeds its applicable range of $0.1<\alpha/\tau<1$ (Section 15.4.2).
+
+Smaller values of $\lambda$ produce faster but more aggressive responses, and the lower bound in \cref{eq:imc} reflects the limit the time delay places on how quickly the loop can respond, giving $\lambda_{\min} = 1.84$~min for the MAP loop and 3.71~min for the CO loop. For each loop, $\lambda$ was started just above this minimum and doubled twice, halving $K_c$ each time while $\tau_I$ remained unchanged (\cref{tab:pi_tuning}). To ensure consistent initial conditions, the DPM $\to$ CO controller was enabled at $t=30$~min, allowing the patient model to reach steady state before feedback control began; the faster SNP $\to$ MAP loop reached steady state well before the setpoint change at $t=40$~min without this modification. The Simulink models are shown in \cref{app:siso_simulink}.
+
+
+\begin{table}[H]
+    \centering
+    \caption{PI tuning parameters from IMC rules (\cref{eq:imc}).}
+    \label{tab:pi_tuning}
+    \begin{tabular}{ccccc}
+        \toprule
+        Loop & $\lambda_{\min}$ (min) & $\lambda$ (min) & $K_c$ & $\tau_I$ (min) \\
+        \midrule
+        \multirow{3}{*}{SNP $\to$ MAP} & \multirow{3}{*}{1.84} & 2 & $-0.0578$ & 0.693 \\
+         & & 4 & $-0.0289$ & 0.693 \\
+         & & 8 & $-0.0144$ & 0.693 \\
+        \midrule
+        \multirow{3}{*}{DPM $\to$ CO} & \multirow{3}{*}{3.71} & 4 & 0.254 & 5.08 \\
+         & & 8 & 0.127 & 5.08 \\
+         & & 16 & 0.0635 & 5.08 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{Closed-loop responses}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1\linewidth]{figures/siso_MAPloop.pdf}
+    \caption{SNP $\rightarrow$ MAP loop with dopamine fixed at 5 $\mu$g/kg/min. Left: controlled MAP; middle: SNP infusion rate; right: uncontrolled CO. Red, blue, and green correspond to $\lambda$ = 2, 4, and 8 min. Points are the noisy patient model output and lines are the linearized model (\cref{eq:processModel}) under the same PI controller. Deviations are from the previous steady state.}
+    \label{fig:siso_map}
+\end{figure}
+
+The SNP loop response to a MAP setpoint change from 105 to 95~mmHg is shown in \cref{fig:siso_map}. MAP reached the setpoint without offset for all $\lambda$, settling in approximately 4, 8, and 20~min for $\lambda = 2$, 4, and 8~min, while SNP settled at 6.67~$\mu$g/kg/min. With $\lambda = 2$~min, MAP undershot the setpoint, the dose spiked, and the uncontrolled CO temporarily overshot its final value. In all cases, CO settled approximately 20~ml/min/kg higher, since dopamine was held constant. $\lambda = 4$~min was therefore selected, avoiding the undershoot and dose spike of $\lambda = 2$~min while settling much faster than $\lambda = 8$~min.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1\linewidth]{figures/siso_COloop.pdf}
+                \caption{DPM $\rightarrow$ CO loop with SNP fixed at 5 $\mu$g/kg/min. Left: controlled CO; middle: DPM infusion rate; right: uncontrolled MAP. Red, blue, and green correspond to $\lambda$ = 4, 8, and 16 min. Points and lines as in \cref{fig:siso_map}. Deviations are from the previous steady state.}
+    \label{fig:siso_co}
+\end{figure}
+
+\cref{fig:siso_co} shows the DPM $\to$ CO loop response to a CO setpoint change from 215 to 230~ml/min/kg. CO reached the setpoint without offset for all $\lambda$, settling in approximately 7, 16, and 34~min for $\lambda = 4$, 8, and 16~min, while DPM settled at 8~$\mu$g/kg/min. With $\lambda = 4$~min, CO overshot, the dose spiked, and the uncontrolled MAP temporarily peaked at 13.7~mmHg above baseline. In all cases, MAP settled approximately 9~mmHg higher, since SNP was held constant. $\lambda = 8$~min was therefore selected, avoiding the overshoot and MAP swing of $\lambda = 4$~min while settling faster than $\lambda = 16$~min. In both loops the linearized model reproduces the patient model closely, including the overshoot and dose spike at the smallest $\lambda$, supporting the use of \cref{eq:processModel} for the multiloop design.
+
+
+\section{Multiloop Pairing, Tuning and Response}
+
+\subsection{Relative gain array (RGA) analysis}
+
+Following Eq.~21.26 in \citeauthor{ogunnaike_process_1994} (\cref{app:RGA}), the relative gain array of the steady-state gains in \cref{eq:processModel} is
+
+\[
+\mathbf{\Lambda} = \begin{bmatrix} 0.545 & 0.455 \\[4pt] 0.455 & 0.545 \end{bmatrix}
+\]
+
+Each row and column sums to 1. The entry $\Lambda_{11}=0.545$ is the gain of the MAP--DPM loop with the other loop open divided by its gain with the other loop closed, so closing the CO--SNP loop raises the gain of the MAP--DPM loop by a factor of $1/0.545=1.83$. All entries are positive and between 0 and 1, so closing one loop never reverses the sign of the other, but it does raise its gain. A value of 1 would mean no interaction and 0.5 is the worst case, so the interaction is strong whichever pairing we choose. Since $0.545>0.455$, the array pairs MAP with DPM and CO with SNP. This reverses the SNP$\to$MAP, DPM$\to$CO assignment of the SISO section and disagrees with \citeauthor{serna_adaptive_1983}\cite{serna_adaptive_1983}'s pairing.
+
+
+\subsection{PI tuning parameters}
+The PI controllers were tuned with the IMC rules of \cref{eq:imc} using the fitted parameters of \cref{tab:transfer_fxn_params_ci} for the paired elements, with the other loop open and the other drug held at 5 $\mu$g/kg/min. Following the same procedure as the SISO section (start just above $\lambda_{min}=1.7\alpha$ and double twice), the selected settings are given in \cref{tab:nonint}. For DPM$\to$MAP, $\lambda=4$ min settles in about 11 min with 7\% overshoot, and for SNP$\to$CO, $\lambda=2$ min settles in about 5.5 min with 7\% overshoot; larger $\lambda$ removes the overshoot but is slower.
+
+\begin{table}[t]
+\centering
+\caption{PI settings for the loops of the RGA pairing if the loops did not interact (IMC, \cref{eq:imc}). $K_c$ is in $\mu$g/kg/min per mmHg (loop 1) and per ml/min/kg (loop 2).}
+\label{tab:nonint}
+\begin{tabular}{lcccccc}
+\toprule
+Loop & $K$ & $\tau$ (min) & $\alpha$ (min) & $\lambda$ (min) & $K_c$ & $\tau_I$ (min) \\
+\midrule
+1: DPM $\to$ MAP & 3 & 2.12 & 2.16 & 4 & 0.177 & 2.12 \\
+2: SNP $\to$ CO & 12 & 0.697 & 1.07 & 2 & 0.0290 & 0.697 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Setpoint responses with both loops closed}
+
+The Simulink model for both loops is in \cref{app:floswheet}. Figures~\ref{fig:loop1} and~\ref{fig:loop2} show the responses of loop~1 (MAP $105\to95$ mmHg) and loop~2 (CO $215\to230$ ml/min/kg) with both loops closed, starting from $u_{DPM}=u_{SNP}=5$ $\mu$g/kg/min.  In red, the non-interacting settings of \cref{tab:nonint} give a multiloop gain margin of 1.71 and overshoots of 51\% (MAP) and 25\% (CO), settling in about 28 and 19 min, worse than the isolated-loop responses, because closing the other loop multiplies the gain of each loop by $1/\lambda=1.83$. Both outputs still reach their setpoints without offset and the other output returns to its original value. Doubling $\lambda$ of the slower MAP loop to 8 min while keeping the CO loop unchanged raises the gain margin to 2.87, reduces the overshoots to 18\% and 13\%, and settles in about 21 and 14 min. This detuned MAP loop is the setting we recommend for multiloop operation.
+
+MAP matters more than CO here. \citeauthor{yu_multiple-model_1992}\cite{yu_multiple-model_1992} aimed to hold MAP within $\pm10$~mmHg and weighted its error 50 times that of CO, so the 5~mmHg MAP excursion of the non-interacting settings uses half the allowed band while the CO excursion is minor. MAP is also the loop to detune, because it is the slower one and sees the gain of the faster CO loop raised by $1/\lambda=1.83$, while the CO loop sees the slow MAP loop as nearly constant. Detuning it (blue, $K_c=0.0883$) cuts the MAP excursion to about 1.8~mmHg, at the cost of a slower MAP response. The final infusions settle at $u_{DPM}=3.2$ and $u_{SNP}=5.8$~$\mu$g/kg/min for the MAP change and $6.4$ and $5.7$~$\mu$g/kg/min for the CO change, as $\mathbf{K}^{-1}$ predicts.
+\begin{figure}
+\centering
+\includegraphics[width=0.9\linewidth]{figures/fig_loop1_setpoint.pdf} \vspace{0.5em}
+\caption{Loop 1 setpoint response with both loops closed. At $t=40$ min the MAP setpoint is lowered from 105 to 95 mmHg while the CO setpoint is held at 215 ml/min/kg. Left, MAP; middle, CO, which the SNP loop returns to its setpoint after a transient; right, DPM (solid) and SNP (dashed) infusion rates as deviations from 5~$\mu$g/kg/min. Red curves use the non-interacting settings ($\lambda_{\text{MAP}}=4$ min) and blue curves the detuned MAP loop ($\lambda_{\text{MAP}}=8$ min); $\lambda_{\text{CO}}=2$ min in both.}
+\label{fig:loop1}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.9\linewidth]{figures/fig_loop2_setpoint.pdf} \vspace{0.5em}
+\caption{Loop 2 setpoint response with both loops closed. At $t=40$ min the CO setpoint is raised from 215 to 230 ml/min/kg while the MAP setpoint is held at 105 mmHg. Left, CO; middle, MAP, which the DPM loop returns to its setpoint after a transient dip of about 8 mmHg; right, DPM (solid) and SNP (dashed) infusion rates as deviations from 5~$\mu$g/kg/min. Red and blue curves as in \cref{fig:loop1}.}
+\label{fig:loop2}
+\end{figure}
+
+
+\subsection{Choice of the MAP-loop tuning}
+
+To choose $\lambda_{\text{MAP}}=8$ min, we repeated the MAP step for $\lambda_{\text{MAP}}$ from 4 to 16 min with $\lambda_{\text{CO}}$ fixed at 2 min (\cref{fig:sweep}). MAP overshoot falls steadily as the loop is detuned, from 51\% at 4 min to about 6\% at 16 min, and the CO overshoot in the CO step falls from 25\% to about 8\%. The cost is speed: the integrated absolute MAP error (IAE) is lowest for $\lambda_{\text{MAP}}$ between about 6 and 8 min and is about a quarter higher at 16 min. Requiring a MAP overshoot below 20\%, the smallest $\lambda_{\text{MAP}}$ that qualifies is 8 min, whose IAE is within 2\% of the minimum. A linearized analysis also shows that the multiloop gain margin stops improving at about 2.9 once $\lambda_{\text{MAP}}\geq7$ min, because the CO loop then sets the limit, so further detuning the MAP loop would only slow it.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\linewidth]{figures/fig_lambda_sweep.pdf}
+\caption{Effect of the MAP-loop tuning constant on the both-loops-closed response, with the CO loop fixed at $\lambda_{\text{CO}}=2$ min. Left, overshoot of MAP for the MAP setpoint step and of CO for the CO setpoint step, with the 20\% overshoot limit (dotted); right, integrated absolute error (IAE) of MAP for the MAP step. The dash-dotted line marks the selected $\lambda_{\text{MAP}}=8$ min.}
+\label{fig:sweep}
+\end{figure}
+
+
+
+\section{Recommendations}
+
+Multiloop PI control is good enough for setpoint changes once the MAP loop is detuned. However, each step takes 14 to 21~min, and the output we are not moving still dips, by about 3~ml/min/kg in CO for the MAP step and about 8~mmHg in MAP for the CO step.  The relative gain of 0.55 says the loops interact strongly, so decoupling should help and may be future work.
+
+We tested model predictive control (MPC). We built it in do-mpc on the same linear model, with a 6~min horizon and the 0--7 and 0--10~$\mu$g/kg/min infusion bounds, and ran it against the recommended PI settings (\cref{tab:mpc} and \cref{fig:mpc} in \cref{app:mpc}). On the MAP step it settled in 3.9~min instead of 20.8 with almost no overshoot, and on the CO step in 4.4~min instead of 14.2. It was also not better everywhere. In the MAP step CO moved farther at first (peak $+4.3$ against $-2.75$~ml/min/kg), and in both steps MPC pushed the infusions to their bounds, so a real implementation would need a limit on how fast they can change. We think the system is worth studying further with MPC, tested next against measurement noise, patient-to-patient model error, and disturbances.
+
+
+
+\section{Conclusion}
+
+IMC-tuned PI controllers built on a $2\times2$ first-order-plus-time-delay model removed steady-state offset in every case. As independent SISO loops (SNP$\to$MAP and DPM$\to$CO), each loop pushed the uncontrolled output away from its setpoint. The relative gain array analysis reversed this pairing to DPM$\to$MAP and SNP$\to$CO, but its diagonal element of 0.55 is close to 0.5, so the loops interact strongly under either pairing. Detuning the MAP loop to $\lambda = 8$~min is the configuration we recommend. In simulation on the ideal model, MPC settled both outputs in about 4~min without overshoot, so it is worth pursuing, along with decoupling. These results cover only setpoint changes, so future work should test disturbance rejection, measurement noise, and model error, much like the adaptive multivariable schemes already tested in animal studies.
+
+
+
+
+\pagebreak
+\printbibliography
+
+\section{Data and codebase availability}
+
+All Simulink files, exported Simulink signals, Matlab code, and Python code are available in \href{https://github.com/kylecapybara/controls-project}{our GitHub repository}. 
+
+\input{appendices.tex}
+\end{document}
