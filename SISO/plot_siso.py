@@ -3,10 +3,10 @@ Plot SISO closed-loop setpoint responses: one figure per loop, three lambda valu
 Patient model (Simulink, with noise) = scatter points; linearized FOPDT model = lines.
 
 Usage:  python plot_siso.py
-Needs these 6 files in the same folder (saved from MATLAB with writematrix, columns t, MAP, CO, drug):
+Reads these 6 files from data/ (saved from MATLAB with writematrix, columns t, MAP, CO, drug):
     MAPloop_lambda2.csv  MAPloop_lambda4.csv  MAPloop_lambda8.csv
     COloop_lambda4.csv   COloop_lambda8.csv   COloop_lambda16.csv
-Makes:  siso_MAPloop.pdf/.png  and  siso_COloop.pdf/.png
+Writes:  figures/siso_MAPloop.pdf/.png  and  figures/siso_COloop.pdf/.png
 """
 import os
 import numpy as np
@@ -15,9 +15,11 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 
 # ---------- settings ----------
-# the 6 closed-loop CSVs (exported from Simulink) sit next to this script
+# the 6 closed-loop CSVs (exported from Simulink) sit in data/, plots go to figures/
 HERE = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = HERE
+DATA_DIR = os.path.join(HERE, "data")
+FIG_DIR = os.path.join(HERE, "figures")
+os.makedirs(FIG_DIR, exist_ok=True)
 STEP = 40.0      # time of the setpoint change (min)
 T_START = 30.0   # start plotting here (cuts off the start-up transient)
 
@@ -142,6 +144,6 @@ for name, loop in LOOPS.items():
                                        bbox_to_anchor=(1.0, 0.08))
 
     fig.tight_layout()
-    fig.savefig(os.path.join(HERE, f"siso_{name}.pdf"), dpi=300)
-    fig.savefig(os.path.join(HERE, f"siso_{name}.png"), dpi=170)
+    fig.savefig(os.path.join(FIG_DIR, f"siso_{name}.pdf"), dpi=300)
+    fig.savefig(os.path.join(FIG_DIR, f"siso_{name}.png"), dpi=170)
     print("saved", name)
