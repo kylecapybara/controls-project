@@ -14,7 +14,7 @@
 % and the script warns. Subtraction also needs every run on the same time grid,
 % so the To Workspace blocks log at a fixed sample time.
 %
-% Outputs (in this folder):
+% Outputs (in data/ and figures/, next to this file):
 %   gain_results.csv      one row per step: steady-state changes and gains
 %   gain_timeseries.csv   every sample of every run, raw and noise-subtracted
 %   gain_vs_step.pdf      gain against step size for the four input-output pairs
@@ -48,6 +48,10 @@ fprintf('%d dopamine steps and %d nitroprusside steps (%d runs in total).\n', ..
 %% ---- paths ----
 here    = fileparts(mfilename('fullpath'));
 rootDir = fileparts(here);
+dataDir = fullfile(here, 'data');       % CSV results
+figDir  = fullfile(here, 'figures');    % PDF figures
+if ~exist(dataDir, 'dir'), mkdir(dataDir); end
+if ~exist(figDir, 'dir'), mkdir(figDir); end
 srcDir  = '';
 candidates = {here, fullfile(here, 'RESOURCES'), fullfile(rootDir, 'RESOURCES')};
 for c = 1:numel(candidates)
@@ -181,8 +185,8 @@ res = table(testInput, testDelta, ssMAP, ssCO, gainMAP, gainCO, expMAP, expCO, m
             'VariableNames', {'input', 'delta_ugkgmin', 'MAP_ss_change', 'CO_ss_change', ...
                               'gain_MAP', 'gain_CO', 'table_gain_MAP', 'table_gain_CO', ...
                               'pre_step_max_diff'});
-writetable(res, fullfile(here, 'gain_results.csv'));
-writetable(vertcat(tsCells{:}), fullfile(here, 'gain_timeseries.csv'));
+writetable(res, fullfile(dataDir, 'gain_results.csv'));
+writetable(vertcat(tsCells{:}), fullfile(dataDir, 'gain_timeseries.csv'));
 
 %% ---- summary and plot ----
 titles    = {'Dopamine -> MAP', 'Dopamine -> CO', 'Nitroprusside -> MAP', 'Nitroprusside -> CO'};
@@ -207,9 +211,9 @@ for p = 1:4
     ylabel('steady-state gain');
     title(titles{p});
 end
-exportgraphics(fig, fullfile(here, 'gain_vs_step.pdf'), 'ContentType', 'vector');
+exportgraphics(fig, fullfile(figDir, 'gain_vs_step.pdf'), 'ContentType', 'vector');
 
-fprintf('\nSaved gain_results.csv, gain_timeseries.csv and gain_vs_step.pdf in %s\n', here);
+fprintf('\nSaved gain_results.csv and gain_timeseries.csv to %s, gain_vs_step.pdf to %s\n', dataDir, figDir);
 
 %% ======================= local functions =======================
 

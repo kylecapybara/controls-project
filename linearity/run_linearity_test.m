@@ -21,7 +21,7 @@
 % next to this script or in a RESOURCES folder (see the paths section).
 %
 % Needs MATLAB with Simulink. Run this file from anywhere; paths are relative
-% to this file.
+% to this file. Outputs: data/ (CSV and MAT) and figures/ (PDF), next to this file.
 
 %% ---- test design (edit here) ----
 dpmLevels = [0 1.5 3 5 7];      % dopamine levels (ug/kg/min); capped at 7, includes nominal 5
@@ -34,6 +34,10 @@ tSS     = 10;                % steady-state averaging window at block end (min)
 %% ---- paths ----
 here    = fileparts(mfilename('fullpath'));
 rootDir = fileparts(here);
+dataDir = fullfile(here, 'data');       % CSV and MAT results
+figDir  = fullfile(here, 'figures');    % PDF figures
+if ~exist(dataDir, 'dir'), mkdir(dataDir); end
+if ~exist(figDir, 'dir'), mkdir(figDir); end
 
 % drug.slx can sit next to this script, in a RESOURCES folder below it, or in a
 % RESOURCES folder one level up. The first match is used.
@@ -242,7 +246,7 @@ subplot(3, 1, 3);
 plot(t, CO, 'Color', [0.6 0.6 0.6]); hold on;
 plot(t, predCO, 'k-', 'LineWidth', 1); hold off;
 ylabel('CO (ml/min/kg)'); xlabel('time (min)'); grid on;
-exportgraphics(fig1, fullfile(here, 'linearity_timeseries.pdf'), 'ContentType', 'vector');
+exportgraphics(fig1, fullfile(figDir, 'linearity_timeseries.pdf'), 'ContentType', 'vector');
 
 fig2 = figure('Position', [100 100 900 380]);
 subplot(1, 2, 1);
@@ -258,13 +262,13 @@ plot(fitC, ssCO, 'o'); hold on;
 lo = min([fitC; ssCO]);  hi = max([fitC; ssCO]);
 plot([lo hi], [lo hi], 'k:'); hold off;
 xlabel('plane fit CO'); ylabel('steady-state CO'); title('CO'); grid on;
-exportgraphics(fig2, fullfile(here, 'linearity_steady_state.pdf'), 'ContentType', 'vector');
+exportgraphics(fig2, fullfile(figDir, 'linearity_steady_state.pdf'), 'ContentType', 'vector');
 
 results = struct('dpmLevels', dpmLevels, 'snpLevels', snpLevels, 'dpmSeq', dpmSeq, 'snpSeq', snpSeq, 'tHold', tHold, ...
                  't', t, 'MAP', MAP, 'CO', CO, 'predMAP', predMAP, 'predCO', predCO, ...
                  'ssMAP', ssMAP, 'ssCO', ssCO, 'bMAP', bM1, 'bCO', bC1, ...
                  'tQuadMAP', tM, 'tQuadCO', tC, 'rmsBlkMAP', rmsBlkMAP, 'rmsBlkCO', rmsBlkCO);
-save(fullfile(here, 'linearity_results.mat'), 'results');
+save(fullfile(dataDir, 'linearity_results.mat'), 'results');
 
 %% ---- export everything as CSV (easy to load in Python) ----
 % Inputs on the simulation time grid, using the same rule as the From Workspace data.
@@ -278,14 +282,14 @@ uSNPs(earlyS) = reshape(snpPrev(kS(earlyS)), [], 1);
 tsTbl = table(t, uDPMs, uSNPs, MAP, CO, predMAP, predCO, resMAP, resCO, blkOf, ...
     'VariableNames', {'t_min', 'DPM_ugkgmin', 'SNP_ugkgmin', 'MAP_mmHg', 'CO_mlminkg', ...
                       'MAP_pred', 'CO_pred', 'MAP_resid', 'CO_resid', 'block'});
-writetable(tsTbl, fullfile(here, 'linearity_timeseries.csv'));
+writetable(tsTbl, fullfile(dataDir, 'linearity_timeseries.csv'));
 
 blkTbl = table((1:nBlk)', dpm, snp, ssMAP, ssCO, sdMAP, rmsBlkMAP, rmsBlkCO, ...
     'VariableNames', {'block', 'DPM_ugkgmin', 'SNP_ugkgmin', 'MAP_ss_mmHg', 'CO_ss_mlminkg', ...
                       'MAP_noise_sd', 'MAP_resid_rms', 'CO_resid_rms'});
-writetable(blkTbl, fullfile(here, 'linearity_blocks.csv'));
+writetable(blkTbl, fullfile(dataDir, 'linearity_blocks.csv'));
 
-fprintf('\nSaved to %s:\n', here);
+fprintf('\nSaved CSV and MAT to %s, PDF to %s:\n', dataDir, figDir);
 fprintf('  linearity_timeseries.csv  (every sample: time, inputs, MAP, CO, predictions, residuals)\n');
 fprintf('  linearity_blocks.csv      (one row per block: levels, steady-state values, residuals)\n');
 fprintf('  linearity_results.mat, linearity_timeseries.pdf, linearity_steady_state.pdf\n');
